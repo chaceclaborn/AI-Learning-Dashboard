@@ -1,0 +1,507 @@
+{% extends "base.html" %} {% block title %}Search & Pathfinding - {{
+config.APP_NAME }}{% endblock %} {% block styles %}
+<style>
+  .pathfinding-container {
+    display: grid;
+    grid-template-columns: 300px 1fr 300px;
+    gap: 1rem;
+  }
+
+  canvas {
+    border: 2px solid #2ecc71;
+    border-radius: 5px;
+    background: white;
+    display: block;
+    margin: 0 auto;
+  }
+
+  .controls {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    margin-top: 1rem;
+  }
+
+  .sidebar {
+    background: white;
+    border-radius: 10px;
+    padding: 1.5rem;
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+    border-top: 4px solid #2ecc71;
+  }
+
+  .sidebar h3 {
+    color: #27ae60;
+    margin-bottom: 1rem;
+    border-bottom: 2px solid #2ecc71;
+    padding-bottom: 0.5rem;
+  }
+
+  .scenario-list {
+    list-style: none;
+  }
+
+  .scenario-item {
+    padding: 0.75rem;
+    margin-bottom: 0.5rem;
+    background: #e8f8f5;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: all 0.3s;
+    border: 2px solid transparent;
+  }
+
+  .scenario-item:hover {
+    background: #d4f1de;
+    transform: translateX(5px);
+    border-color: #2ecc71;
+  }
+
+  .scenario-item.active {
+    background: #27ae60;
+    color: white;
+    border-color: #27ae60;
+  }
+
+  .algorithm-select {
+    width: 100%;
+    padding: 0.5rem;
+    border: 2px solid #2ecc71;
+    border-radius: 5px;
+    margin-bottom: 1rem;
+    background: white;
+    color: #27ae60;
+    font-weight: 500;
+  }
+
+  .algorithm-select:focus {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(46, 204, 113, 0.2);
+  }
+
+  .stats {
+    background: #e8f8f5;
+    padding: 1rem;
+    border-radius: 5px;
+    margin-top: 1rem;
+    border: 1px solid #2ecc71;
+  }
+
+  .stat-item {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 0.5rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid rgba(46, 204, 113, 0.2);
+  }
+
+  .stat-item:last-child {
+    border-bottom: none;
+  }
+
+  .stat-label {
+    font-weight: bold;
+    color: #27ae60;
+  }
+
+  .stat-value {
+    color: #333;
+    font-weight: 500;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 0.5rem;
+  }
+
+  .legend-color {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 2px solid #333;
+  }
+
+  .info-card {
+    background: linear-gradient(135deg, #27ae60 0%, #2ecc71 100%);
+    color: white;
+    padding: 1.5rem;
+    border-radius: 10px;
+    margin-bottom: 1rem;
+  }
+
+  .info-card h2 {
+    color: white;
+    margin-bottom: 0.5rem;
+  }
+</style>
+{% endblock %} {% block content %}
+<div class="info-card">
+  <h2>🔍 Search & Pathfinding Algorithms</h2>
+  <p>
+    Visualize how different search algorithms explore graphs and find optimal
+    paths. Watch as algorithms like A*, Dijkstra, BFS, and DFS navigate through
+    nodes to reach their goals.
+  </p>
+</div>
+
+<div class="pathfinding-container">
+  <!-- Left Sidebar -->
+  <div class="sidebar">
+    <h3>📍 Scenarios</h3>
+    <ul class="scenario-list" id="scenarioList">
+      <!-- Populated by JavaScript -->
+    </ul>
+
+    <h3>🧮 Algorithm</h3>
+    <select class="algorithm-select" id="algorithmSelect">
+      <optgroup label="Informed Search">
+        <option value="astar-euclidean">A* (Euclidean)</option>
+        <option value="astar-manhattan">A* (Manhattan)</option>
+        <option value="greedy">Greedy Best-First</option>
+      </optgroup>
+      <optgroup label="Uninformed Search">
+        <option value="dijkstra">Dijkstra</option>
+        <option value="bfs">Breadth-First Search</option>
+        <option value="dfs">Depth-First Search</option>
+        <option value="bidirectional">Bidirectional Search</option>
+      </optgroup>
+    </select>
+
+    <button class="btn" onclick="runSimulation()" style="width: 100%">
+      🚀 Run Algorithm
+    </button>
+
+    <button
+      class="btn btn-secondary"
+      onclick="compareAlgorithms()"
+      style="width: 100%; margin-top: 0.5rem"
+    >
+      📊 Compare All
+    </button>
+  </div>
+
+  <!-- Center Canvas -->
+  <div class="card">
+    <canvas id="pathfindingCanvas" width="600" height="400"></canvas>
+    <div class="controls">
+      <button class="btn" onclick="playAnimation()">▶️ Play</button>
+      <button class="btn" onclick="stepAnimation()">⏭️ Step</button>
+      <button class="btn" onclick="resetAnimation()">🔄 Reset</button>
+    </div>
+  </div>
+
+  <!-- Right Sidebar -->
+  <div class="sidebar">
+    <h3>📊 Statistics</h3>
+    <div class="stats">
+      <div class="stat-item">
+        <span class="stat-label">Algorithm:</span>
+        <span class="stat-value" id="statAlgorithm">-</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">Path Length:</span>
+        <span class="stat-value" id="statPathLength">-</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">Path Cost:</span>
+        <span class="stat-value" id="statPathCost">-</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">Nodes Explored:</span>
+        <span class="stat-value" id="statNodesExplored">-</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">Time Complexity:</span>
+        <span class="stat-value" id="statTimeComplexity">-</span>
+      </div>
+    </div>
+
+    <h3>🎨 Legend</h3>
+    <div class="stats">
+      <div class="legend-item">
+        <span class="legend-color" style="background: #27ae60"></span>
+        <span>Start Node</span>
+      </div>
+      <div class="legend-item">
+        <span class="legend-color" style="background: #e74c3c"></span>
+        <span>Goal Node</span>
+      </div>
+      <div class="legend-item">
+        <span class="legend-color" style="background: #3498db"></span>
+        <span>Frontier (Open Set)</span>
+      </div>
+      <div class="legend-item">
+        <span class="legend-color" style="background: #95a5a6"></span>
+        <span>Explored (Closed Set)</span>
+      </div>
+      <div class="legend-item">
+        <span class="legend-color" style="background: #f39c12"></span>
+        <span>Current Node</span>
+      </div>
+      <div class="legend-item">
+        <span class="legend-color" style="background: #9b59b6"></span>
+        <span>Final Path</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Algorithm Information -->
+<div class="card" style="margin-top: 2rem">
+  <h3 style="color: #27ae60">📚 About Search Algorithms</h3>
+  <p>
+    Search algorithms are fundamental to AI and computer science. They
+    systematically explore a graph or tree structure to find a path from a start
+    node to a goal node.
+  </p>
+
+  <div
+    style="
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2rem;
+      margin-top: 1rem;
+    "
+  >
+    <div>
+      <h4 style="color: #27ae60">Informed (Heuristic) Search</h4>
+      <ul style="color: #666; line-height: 1.8">
+        <li>
+          <strong>A*</strong> - Uses f(n) = g(n) + h(n), optimal and complete
+        </li>
+        <li>
+          <strong>Greedy</strong> - Follows heuristic only, fast but not optimal
+        </li>
+      </ul>
+    </div>
+    <div>
+      <h4 style="color: #27ae60">Uninformed (Blind) Search</h4>
+      <ul style="color: #666; line-height: 1.8">
+        <li>
+          <strong>BFS</strong> - Level by level, finds shortest path by edges
+        </li>
+        <li><strong>DFS</strong> - Deep exploration, memory efficient</li>
+        <li><strong>Dijkstra</strong> - Finds shortest weighted path</li>
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %} {% block scripts %}
+<script>
+  let canvas = document.getElementById("pathfindingCanvas");
+  let ctx = canvas.getContext("2d");
+  let currentScenario = null;
+  let simulationData = null;
+  let currentStep = 0;
+  let isPlaying = false;
+
+  // Algorithm complexity info
+  const complexityInfo = {
+    "astar-euclidean": "O(b^d)",
+    "astar-manhattan": "O(b^d)",
+    dijkstra: "O((V+E)log V)",
+    bfs: "O(V+E)",
+    dfs: "O(V+E)",
+    greedy: "O(b^m)",
+    bidirectional: "O(b^(d/2))",
+  };
+
+  // Load scenarios
+  function loadScenarios() {
+    apiCall("/pathfinding/api/scenarios", function (scenarios) {
+      const list = document.getElementById("scenarioList");
+      list.innerHTML = "";
+
+      scenarios.forEach((scenario, index) => {
+        const li = document.createElement("li");
+        li.className = "scenario-item";
+        if (index === 0) {
+          li.classList.add("active");
+          currentScenario = scenario.id;
+        }
+        li.textContent = scenario.name;
+        li.onclick = () => selectScenario(scenario.id, li);
+        list.appendChild(li);
+      });
+    });
+  }
+
+  // Select scenario
+  function selectScenario(id, element) {
+    currentScenario = id;
+    document.querySelectorAll(".scenario-item").forEach((item) => {
+      item.classList.remove("active");
+    });
+    element.classList.add("active");
+    resetAnimation();
+  }
+
+  // Run simulation
+  function runSimulation() {
+    if (!currentScenario) return;
+
+    const algorithm = document.getElementById("algorithmSelect").value;
+    const url = `/pathfinding/api/simulate/${currentScenario}/${algorithm}`;
+
+    apiCall(url, function (data) {
+      simulationData = data;
+      currentStep = 0;
+      drawGraph();
+      updateStats();
+
+      // Update complexity
+      document.getElementById("statTimeComplexity").textContent =
+        complexityInfo[algorithm] || "O(?)";
+    });
+  }
+
+  // Draw graph with green theme
+  function drawGraph() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    if (!simulationData || !simulationData.graph) return;
+
+    // Draw edges
+    ctx.strokeStyle = "#d5d5d5";
+    ctx.lineWidth = 2;
+    simulationData.graph.edges.forEach((edge) => {
+      const from = simulationData.graph.nodes.find((n) => n.id === edge.from);
+      const to = simulationData.graph.nodes.find((n) => n.id === edge.to);
+
+      ctx.beginPath();
+      ctx.moveTo(from.x, from.y);
+      ctx.lineTo(to.x, to.y);
+      ctx.stroke();
+
+      // Draw edge weight
+      ctx.fillStyle = "#666";
+      ctx.font = "12px Arial";
+      const midX = (from.x + to.x) / 2;
+      const midY = (from.y + to.y) / 2;
+      ctx.fillText(edge.cost || "1", midX - 5, midY - 5);
+    });
+
+    // Draw nodes
+    simulationData.graph.nodes.forEach((node) => {
+      ctx.beginPath();
+      ctx.arc(node.x, node.y, 20, 0, 2 * Math.PI);
+
+      // Color based on state
+      if (
+        node.id === simulationData.start ||
+        node.id === "Start" ||
+        node.id === "A1"
+      ) {
+        ctx.fillStyle = "#27ae60";
+      } else if (
+        node.id === simulationData.goal ||
+        node.id === "End" ||
+        node.id === "E5"
+      ) {
+        ctx.fillStyle = "#e74c3c";
+      } else if (simulationData.path && simulationData.path.includes(node.id)) {
+        ctx.fillStyle = "#9b59b6";
+      } else {
+        ctx.fillStyle = "#fff";
+      }
+
+      ctx.fill();
+      ctx.strokeStyle = "#2ecc71";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Draw label
+      ctx.fillStyle = ctx.fillStyle === "#fff" ? "#333" : "#fff";
+      ctx.font = "bold 12px Arial";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(node.id, node.x, node.y);
+    });
+
+    // Draw path if exists
+    if (simulationData.path && simulationData.path.length > 1) {
+      ctx.strokeStyle = "#9b59b6";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([5, 5]);
+
+      ctx.beginPath();
+      for (let i = 0; i < simulationData.path.length - 1; i++) {
+        const from = simulationData.graph.nodes.find(
+          (n) => n.id === simulationData.path[i]
+        );
+        const to = simulationData.graph.nodes.find(
+          (n) => n.id === simulationData.path[i + 1]
+        );
+        if (i === 0) ctx.moveTo(from.x, from.y);
+        ctx.lineTo(to.x, to.y);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+
+  // Update statistics
+  function updateStats() {
+    if (!simulationData) return;
+
+    document.getElementById("statAlgorithm").textContent =
+      simulationData.algorithm || "-";
+    document.getElementById("statPathLength").textContent = simulationData.path
+      ? simulationData.path.length
+      : "-";
+    document.getElementById("statPathCost").textContent =
+      simulationData.cost || "-";
+    document.getElementById("statNodesExplored").textContent =
+      simulationData.steps ? simulationData.steps.length : "-";
+  }
+
+  // Animation functions
+  function playAnimation() {
+    isPlaying = !isPlaying;
+    if (isPlaying) {
+      animateStep();
+    }
+  }
+
+  function animateStep() {
+    if (
+      !isPlaying ||
+      !simulationData ||
+      currentStep >= simulationData.steps.length
+    ) {
+      isPlaying = false;
+      return;
+    }
+
+    stepAnimation();
+    setTimeout(animateStep, 500);
+  }
+
+  function stepAnimation() {
+    if (!simulationData || currentStep >= simulationData.steps.length) return;
+
+    currentStep++;
+    drawGraph();
+    // Draw current step state
+  }
+
+  function resetAnimation() {
+    currentStep = 0;
+    isPlaying = false;
+    drawGraph();
+  }
+
+  function compareAlgorithms() {
+    alert(
+      "Compare feature will run all algorithms and show performance metrics!"
+    );
+  }
+
+  // Initialize
+  window.addEventListener("load", function () {
+    loadScenarios();
+  });
+</script>
+{% endblock %}
